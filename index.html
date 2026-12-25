@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f3ec">
+<title>ATLAS PLAYGROUND</title>
+<style>
+:root{--bg:#f5f3ec;--paper:#fffefa;--ink:#1f3028;--muted:#69766e;--green:#245c43;--line:#dfe4dc;--soft:#eaf0e9;--gold:#b58a43}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:28px 18px 56px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-size:13px;letter-spacing:.18em;font-weight:800;color:var(--green)}a{color:var(--green)}
+h1{font-size:clamp(32px,6vw,54px);line-height:1.04;margin:22px 0 8px;letter-spacing:-.04em}
+.sub{color:var(--muted);margin:0 0 24px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:20px 0}
+.stat,.panel,.game{background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.stat{padding:16px}.stat b{display:block;font-size:28px}.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.game{padding:16px;text-align:left;cursor:pointer;color:inherit;transition:.15s}.game:hover{border-color:var(--green);transform:translateY(-2px)}
+.game .emoji{font-size:28px}.game strong{display:block;margin:8px 0 2px}.game small{color:var(--muted)}
+.panel{padding:20px;margin-top:16px}.hidden{display:none!important}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button,.btn{border:0;border-radius:12px;background:var(--green);color:white;padding:11px 16px;font-weight:700;cursor:pointer;text-decoration:none}
+button.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}.playarea{min-height:180px;display:grid;place-items:center;text-align:center;padding:20px}
+.big{font-size:clamp(34px,8vw,64px);font-weight:800}.choices{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+input{border:1px solid var(--line);border-radius:10px;padding:10px;background:white;color:var(--ink);max-width:100%}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--muted);font-weight:600}.foot{color:var(--muted);font-size:12px;margin-top:18px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:430px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand">ATLAS · PLAYGROUND</div><a href="../">← Back to profile</a></div>
+  <h1>Small games.<br>Friendly competition.</h1>
+  <p class="sub">Choose a game, play a quick round, and try to make the Top 5.</p>
+  <div class="stats">
+    <div class="stat"><b id="totalPlays">0</b><span>Total plays</span></div>
+    <div class="stat"><b id="gameCount">6</b><span>Mini games</span></div>
+  </div>
+  <div class="grid" id="gameGrid">
+    <button class="game" data-game="rps"><span class="emoji">✊</span><strong>Rock Paper Scissors</strong><small>Beat the computer</small></button>
+    <button class="game" data-game="coin"><span class="emoji">🪙</span><strong>Coin Flip</strong><small>Pick heads or tails</small></button>
+    <button class="game" data-game="reaction"><span class="emoji">⚡</span><strong>Reaction Test</strong><small>Test your reflexes</small></button>
+    <button class="game" data-game="snake"><span class="emoji">🐍</span><strong>Mini Snake</strong><small>Collect and grow</small></button>
+    <button class="game" data-game="memory"><span class="emoji">🧠</span><strong>Memory Match</strong><small>Match the pairs</small></button>
+    <button class="game" data-game="number"><span class="emoji">🔢</span><strong>Number Challenge</strong><small>Guess in fewer tries</small></button>
+  </div>
+  <section class="panel hidden" id="gamePanel">
+    <div class="row"><h2 id="gameTitle" style="margin:0">Game</h2><button class="secondary" id="backBtn">All games</button></div>
+    <div class="playarea" id="playArea"></div>
+  </section>
+  <section class="panel">
+    <div class="row"><h2 style="margin:0">Top 5 players</h2><span class="foot">Best scores</span></div>
+    <p class="foot">Use a nickname when submitting a score. Please keep it friendly.</p>
+    <table><thead><tr><th>Rank</th><th>Player</th><th>Game</th><th>Score</th></tr></thead><tbody id="leaderboard"><tr><td colspan="4">No scores yet. Be the first!</td></tr></tbody></table>
+  </section>
+  <p class="foot">This mini arcade is a personal side project. Scores are for entertainment, not a formal competition.</p>
+</div>
+<script>
+/*
+  Optional shared leaderboard:
+  1. Create a Supabase project.
+  2. Run ../supabase/schema.sql in the SQL Editor.
+  3. Replace the two values below with your project URL and anon/publishable key.
+  If left blank, play counts and scores are stored only in this browser.
+*/
+const SUPABASE_URL = "";
+const SUPABASE_ANON_KEY = "";
+const games = {rps:"Rock Paper Scissors",coin:"Coin Flip",reaction:"Reaction Test",snake:"Mini Snake",memory:"Memory Match",number:"Number Challenge"};
+const $ = s => document.querySelector(s);
+const localKey="atlasArcadeV1";
+let local=JSON.parse(localStorage.getItem(localKey)||'{"plays":0,"scores":[]}');
+const save=()=>localStorage.setItem(localKey,JSON.stringify(local));
+const configured=()=>SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.length>20;
+async function rpc(name,args){const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+SUPABASE_ANON_KEY},body:JSON.stringify(args)});if(!r.ok)throw Error("Leaderboard request failed");return r.json()}
+async function refresh(){
+  $("#totalPlays").textContent=local.plays;
+  if(configured()){
+    try{const [count,rows]=await Promise.all([rpc("atlas_total_plays",{}),rpc("atlas_top_scores",{})]);$("#totalPlays").textContent=count;renderScores(rows);return}catch(e){console.warn(e)}
+  }
+  renderScores(local.scores.sort((a,b)=>b.score-a.score).slice(0,5));
+}
+function renderScores(rows){$("#leaderboard").innerHTML=rows.length?rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.nickname||r.player||"Player")}</td><td>${escapeHtml(games[r.game_id]||r.game||"Game")}</td><td>${Number(r.score)||0}</td></tr>`).join(""):'<tr><td colspan="4">No scores yet. Be the first!</td></tr>'}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function record(game,score){
+  local.plays++;save();$("#totalPlays").textContent=local.plays;
+  let nickname=localStorage.getItem("atlasArcadeNickname");if(!nickname){nickname=(prompt("Choose a nickname for the leaderboard (optional):")||"Guest").trim().slice(0,18)||"Guest";localStorage.setItem("atlasArcadeNickname",nickname)}
+  if(configured()){try{await rpc("atlas_record_play",{p_game_id:game,p_nickname:nickname,p_score:Math.max(0,Math.min(100000,Math.floor(score)))});await refresh();return}catch(e){alert("Could not submit to the shared leaderboard. Saving this score in this browser instead.")}}
+  local.scores.push({nickname,game,game_id:game,score:Math.max(0,Math.floor(score))});local.scores.sort((a,b)=>b.score-a.score);local.scores=local.scores.slice(0,5);save();refresh();
+}
+function showGame(id){$("#gameGrid").classList.add("hidden");$("#gamePanel").classList.remove("hidden");$("#gameTitle").textContent=games[id];const area=$("#playArea");area.innerHTML="";({rps:playRps,coin:playCoin,reaction:playReaction,snake:playSnake,memory:playMemory,number:playNumber})[id](area)}
+$("#gameGrid").addEventListener("click",e=>{const b=e.target.closest("[data-game]");if(b)showGame(b.dataset.game)});
+$("#backBtn").onclick=()=>{$("#gamePanel").classList.add("hidden");$("#gameGrid").classList.remove("hidden")};
+function playRps(a){a.innerHTML=`<div><div class="big">Choose your move</div><div class="choices">${["Rock","Paper","Scissors"].map(x=>`<button data-v="${x}">${x}</button>`).join("")}</div><p id="result"></p></div>`;a.querySelectorAll("button").forEach(b=>b.onclick=()=>{const p=b.dataset.v,c=["Rock","Paper","Scissors"][Math.floor(Math.random()*3)],win=p===c?"Draw":({Rock:"Scissors",Paper:"Rock",Scissors:"Paper"}[p]===c?"You win!":"Computer wins");$("#result").textContent=`You: ${p} · Computer: ${c} · ${win}`;record("rps",win==="You win!"?100:win==="Draw"?30:10)})}
+function playCoin(a){a.innerHTML=`<div><div class="big">Heads or tails?</div><div class="choices"><button data-v="Heads">Heads</button><button data-v="Tails">Tails</button></div><p id="result"></p></div>`;a.querySelectorAll("button").forEach(b=>b.onclick=()=>{const out=Math.random()<.5?"Heads":"Tails";$("#result").textContent=`It landed ${out}. ${out===b.dataset.v?"Correct!":"Not this time."}`;record("coin",out===b.dataset.v?100:0)})}
+function playReaction(a){a.innerHTML=`<div><div class="big">Ready?</div><p>Press start, wait for green, then click as fast as you can.</p><button id="start">Start</button><button id="hit" class="hidden">CLICK NOW!</button><p id="result"></p></div>`;let t,ready=false;a.querySelector("#start").onclick=()=>{a.querySelector("#start").disabled=true;$("#result").textContent="Wait for green…";t=setTimeout(()=>{ready=true;a.querySelector("#hit").classList.remove("hidden");a.querySelector("#hit").style.background="#16834a";window.startedAt=performance.now()},1000+Math.random()*3500)};a.querySelector("#hit").onclick=()=>{if(!ready)return;const ms=Math.round(performance.now()-window.startedAt),score=Math.max(1,1000-ms);$("#result").textContent=`${ms} ms — ${ms<250?"Lightning fast!":"Nice try!"}`;record("reaction",score);a.querySelector("#hit").disabled=true}}
+function playNumber(a){const n=1+Math.floor(Math.random()*100);let tries=0;a.innerHTML=`<div><div class="big">Guess 1–100</div><input id="guess" type="number" min="1" max="100" placeholder="Your guess"><button id="go">Guess</button><p id="result"></p></div>`;a.querySelector("#go").onclick=()=>{const v=Number($("#guess").value);if(!v||v<1||v>100)return;tries++;if(v===n){$("#result").textContent=`Correct in ${tries} tries!`;record("number",Math.max(10,110-tries*10));a.querySelector("#go").disabled=true}else $("#result").textContent=v<n?"Try higher.":"Try lower."}}
+function playMemory(a){const icons=["◆","●","▲","★","♥","☀"];let deck=[...icons,...icons].sort(()=>Math.random()-.5),open=[],matched=0,moves=0;a.innerHTML=`<div><div class="big">Match the pairs</div><p id="moves">Moves: 0</p><div class="choices" id="cards"></div></div>`;const c=$("#cards");deck.forEach((v,i)=>{const b=document.createElement("button");b.textContent="?";b.style.width="52px";b.style.height="52px";b.onclick=()=>{if(b.disabled||open.length===2)return;b.textContent=v;open.push({b,v});if(open.length===2){moves++;$("#moves").textContent="Moves: "+moves;if(open[0].v===open[1].v){open.forEach(x=>x.b.disabled=true);matched+=2;open=[];if(matched===12)record("memory",Math.max(10,200-moves*10))}else setTimeout(()=>{open.forEach(x=>x.b.textContent="?");open=[]},650)}};c.appendChild(b)})}
+function playSnake(a){a.innerHTML=`<div><div class="big">Mini Snake</div><p>Use arrow keys. Collect the dots. Avoid the walls and yourself.</p><canvas id="snake" width="300" height="300" style="max-width:100%;background:#17251e;border-radius:12px"></canvas><p id="score">Score: 0</p><button id="again">Start / Restart</button></div>`;const cv=$("#snake"),ctx=cv.getContext("2d");let snake,dir,food,score,timer,alive;function start(){clearInterval(timer);snake=[{x:7,y:7},{x:6,y:7},{x:5,y:7}];dir={x:1,y:0};food={x:12,y:8};score=0;alive=true;$("#score").textContent="Score: 0";timer=setInterval(tick,120)}function tick(){if(!alive)return;const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(h.x<0||h.y<0||h.x>=15||h.y>=15||snake.some(p=>p.x===h.x&&p.y===h.y)){alive=false;clearInterval(timer);record("snake",score*10);return}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score++;food={x:Math.floor(Math.random()*15),y:Math.floor(Math.random()*15)}}else snake.pop();$("#score").textContent="Score: "+score;ctx.clearRect(0,0,300,300);ctx.fillStyle="#7bc68b";snake.forEach(p=>ctx.fillRect(p.x*20+1,p.y*20+1,18,18));ctx.fillStyle="#e0b45d";ctx.fillRect(food.x*20+2,food.y*20+2,16,16)}window.onkeydown=e=>{const m={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0}}[e.key];if(m&&!(m.x===-dir.x&&m.y===-dir.y))dir=m};$("#again").onclick=start;start()}
+refresh();
+</script>
+</body></html>
